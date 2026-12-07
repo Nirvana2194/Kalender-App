@@ -1,0 +1,2999 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jahreskalender Dashboard – DE &amp; LU</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      user-select: none;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Extra-Markierung für Luxemburgische Feiertage */
+    .lu-holiday-card {
+      background: linear-gradient(135deg, rgba(239, 51, 64, 0.08) 0%, rgba(0, 163, 224, 0.11) 100%);
+      box-shadow: inset 0 0 0 2px #00A3E0;
+    }
+    .lu-holiday-card.is-other-month {
+      background: linear-gradient(135deg, rgba(239, 51, 64, 0.04) 0%, rgba(0, 163, 224, 0.06) 100%);
+      box-shadow: inset 0 0 0 1.5px rgba(0, 163, 224, 0.55);
+    }
+
+    .lu-badge {
+      background: linear-gradient(90deg, #EF3340 0%, #00A3E0 100%);
+      color: #ffffff;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Drag-Auswahl & Mehrfachauswahl Hervorhebung */
+    .day-cell.is-selected {
+      box-shadow: inset 0 0 0 2.5px #4f46e5 !important;
+      background-color: rgba(79, 70, 229, 0.09) !important;
+    }
+
+    /* Dezente Hervorhebung für das Tagesfeld des aktuellen Tages */
+    .day-cell.is-today-cell {
+      background-color: rgba(79, 70, 229, 0.06);
+      box-shadow: inset 0 0 0 2px rgba(79, 70, 229, 0.55);
+    }
+    .day-cell.is-today-cell.lu-holiday-card {
+      box-shadow: inset 0 0 0 2px #00A3E0, inset 0 0 0 4px rgba(79, 70, 229, 0.35);
+    }
+
+    /* Waagerechte, dünne rote Linie für den aktuellen Tageszeitpunkt */
+    .current-time-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 1.5px;
+      background-color: #ef4444;
+      pointer-events: none;
+      z-index: 20;
+      box-shadow: 0 0 3px rgba(239, 68, 68, 0.45);
+    }
+    .current-time-line::before {
+      content: '';
+      position: absolute;
+      left: 1px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: #ef4444;
+    }
+
+    /* DIN A4 Querformat Druck-Optimierung */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 6mm;
+      }
+
+      html, body {
+        width: 285mm !important;
+        height: 198mm !important;
+        max-height: 198mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: hidden !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .print-only {
+        display: flex !important;
+      }
+
+      #app-shell {
+        max-width: 100% !important;
+        width: 100% !important;
+        height: 198mm !important;
+        max-height: 198mm !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+
+      #calendar-card {
+        box-shadow: none !important;
+        border: 1.5px solid #cbd5e1 !important;
+        border-radius: 6px !important;
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        height: 100% !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+
+      #calendar-card > div:first-child {
+        padding: 4px 10px !important;
+        flex-shrink: 0 !important;
+      }
+
+      #current-month-title {
+        font-size: 15px !important;
+        line-height: 1.2 !important;
+      }
+
+      #calendar-grid-container {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+      }
+
+      #calendar-grid-container > div:first-child {
+        flex-shrink: 0 !important;
+      }
+
+      #calendar-grid-container > div:first-child > div {
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+        font-size: 10px !important;
+      }
+
+      #calendar-weeks {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        display: grid !important;
+        overflow: hidden !important;
+      }
+
+      #calendar-weeks > div {
+        min-height: 0 !important;
+        height: 100% !important;
+        overflow: hidden !important;
+      }
+
+      .day-cell {
+        min-height: 0 !important;
+        height: 100% !important;
+        max-height: 100% !important;
+        padding: 2px 3px !important;
+        gap: 1.5px !important;
+        overflow: hidden !important;
+        box-shadow: none;
+      }
+
+      .day-cell > div:first-child {
+        flex-shrink: 0 !important;
+      }
+
+      .day-cell > div:first-child span {
+        font-size: 10px !important;
+        line-height: 1.1 !important;
+      }
+
+      .day-cell > div:last-child {
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        gap: 1.5px !important;
+      }
+
+      #month-holiday-footer {
+        padding: 3px 10px !important;
+        font-size: 9.5px !important;
+        line-height: 1.2 !important;
+        flex-shrink: 0 !important;
+      }
+
+      .lu-holiday-card {
+        box-shadow: inset 0 0 0 1.5px #00A3E0 !important;
+      }
+
+      /* Lange Termintexte im Druck mehrzeilig umbrechen, Überlauf bei zu vielen Terminen abschneiden */
+      .entry-pill {
+        white-space: normal !important;
+        overflow: hidden !important;
+        text-overflow: clip !important;
+        align-items: flex-start !important;
+        font-size: 8.5px !important;
+        line-height: 1.1 !important;
+        padding: 1px 3px !important;
+        flex-shrink: 0 !important;
+      }
+
+      .entry-pill-dot {
+        width: 4px !important;
+        height: 4px !important;
+        margin-top: 2.5px !important;
+      }
+
+      .entry-pill-text {
+        white-space: normal !important;
+        overflow: hidden !important;
+        text-overflow: clip !important;
+        word-break: break-word !important;
+        overflow-wrap: anywhere !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Benachrichtigung -->
+  <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Haupt-Container -->
+  <div id="app-shell" class="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 flex-1 flex flex-col gap-4">
+
+    <!-- Top-Header / Steuerung (wird beim Drucken ausgeblendet) -->
+    <header class="no-print bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Titel & Jahresauswahl -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Jahreskalender Dashboard</h1>
+              <div class="inline-flex items-center rounded-xl bg-slate-100 p-1 border border-slate-200 gap-0.5">
+                <button type="button" onclick="changeYearBy(-1)" title="Vorheriges Jahr" class="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <select id="year-select" onchange="setYear(Number(this.value))" aria-label="Jahr auswählen" class="bg-white text-indigo-700 font-bold text-xs sm:text-sm px-2.5 py-1 rounded-lg shadow-2xs focus:outline-none cursor-pointer">
+                  <!-- Wird dynamisch für jedes Jahr befüllt -->
+                </select>
+                <button type="button" onclick="changeYearBy(1)" title="Nächstes Jahr" class="p-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white transition">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                </button>
+              </div>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Fortlaufender Jahreskalender mit DE- &amp; hervorgehobenen LU-Feiertagen</p>
+          </div>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">Einzel- &amp; Mehrfachplanung mit DE- &amp; hervorgehobenen LU-Feiertagen</p>
+          </div>
+        </div>
+
+        <!-- Hauptaktionen -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Direkt zum aktuellen Tag springen -->
+          <button onclick="goToToday(true)" title="Zum aktuellen Tag springen" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition shadow-xs">
+            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9"></circle>
+              <polyline points="12 7 12 12 15 15"></polyline>
+            </svg>
+            <span>Heute</span>
+          </button>
+
+          <!-- Mehrfachauswahl Modus Toggle -->
+          <button id="btn-multi-mode" onclick="toggleMultiSelectMode()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition shadow-xs">
+            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+            <span id="multi-mode-label">Mehrfachauswahl: Aus</span>
+          </button>
+
+          <!-- Zeitspanne direkt eintragen -->
+          <button onclick="openRangeModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>Zeitraum ausfüllen</span>
+          </button>
+
+          <!-- Screenshot importieren (KI-Erkennung) -->
+          <button onclick="openScreenshotModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-violet-600 to-indigo-600 text-white hover:from-violet-700 hover:to-indigo-700 transition shadow-xs">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+            <span>Screenshot importieren</span>
+          </button>
+
+          <!-- Drucken DIN A4 Querformat -->
+          <button onclick="printCurrentMonth()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition shadow-xs">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            <span>Monat drucken (A4 Quer)</span>
+          </button>
+
+          <!-- Export / Import Dropdown-Buttons -->
+          <div class="flex items-center gap-1 border-l border-slate-200 pl-2">
+            <button onclick="exportJSON()" title="Termine als JSON-Datei sichern" class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+            </button>
+            <label title="Termine aus JSON- oder iCalendar-Datei (.json / .ics) importieren" class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span class="hidden sm:inline">Import (.ics / .json)</span>
+              <input type="file" id="import-file" accept=".json,.ics,text/calendar" class="hidden" onchange="importCalendarFile(event)" />
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filterleiste & Feiertags-Legende -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <span class="font-semibold text-slate-500 uppercase tracking-wider text-[11px]">Feiertage:</span>
+
+          <!-- Luxemburg Filter (Extra markiert) -->
+          <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border-2 border-sky-400/70 bg-gradient-to-r from-red-50 to-sky-50 cursor-pointer select-none shadow-2xs">
+            <input type="checkbox" id="toggle-lu" checked onchange="toggleHolidayFilter()" class="rounded text-sky-600 focus:ring-sky-500" />
+            <span class="lu-badge text-[10px] font-extrabold px-1.5 py-0.5 rounded-md tracking-wide">🇱🇺 LU</span>
+            <span class="font-semibold text-slate-800">Luxemburg (Extra markiert)</span>
+          </label>
+
+          <!-- Deutschland Filter -->
+          <label class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-amber-50/60 cursor-pointer select-none">
+            <input type="checkbox" id="toggle-de" checked onchange="toggleHolidayFilter()" class="rounded text-amber-600 focus:ring-amber-500" />
+            <span class="bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded-md">🇩🇪 DE</span>
+            <span class="font-medium text-slate-700">Deutschland</span>
+            <select id="de-state-select" onclick="event.stopPropagation()" onchange="changeDeState(this.value)" class="ml-1 bg-white border border-slate-200 rounded-lg px-1.5 py-0.5 text-[11px] font-medium text-slate-700 focus:outline-none focus:border-indigo-500">
+              <option value="RP">Rheinland-Pfalz / SL / BW / BY / HE / NW</option>
+              <option value="BUND">Nur Bundeseinheitlich</option>
+              <option value="BE">Berlin</option>
+              <option value="BY">Bayern</option>
+              <option value="SN">Sachsen</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- Hinweis zur Bedienung -->
+        <div class="text-slate-500 flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-indigo-500"></span>
+          <span>Tipp: Einzelnen Tag anklicken oder mit der Maus über mehrere Tage ziehen (Drag), um sie gemeinsam auszufüllen.</span>
+        </div>
+      </div>
+
+      <!-- Monats-Tabs (Januar bis Dezember) -->
+      <nav id="month-tabs" class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-1.5 pt-1" aria-label="Monatsauswahl">
+        <!-- Per JS befüllt -->
+      </nav>
+    </header>
+
+    <!-- Aktionsleiste bei aktiver Mehrfachauswahl -->
+    <div id="selection-toolbar" class="no-print hidden bg-indigo-600 text-white rounded-2xl px-4 py-3 shadow-md flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="bg-white/20 text-white font-bold px-2.5 py-1 rounded-lg text-sm" id="selected-count-badge">0 Tage ausgewählt</span>
+        <span class="text-xs sm:text-sm text-indigo-100" id="selected-range-preview">Klicke weitere Tage an oder ziehe über das Raster.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openBulkFillFromSelection()" class="px-3.5 py-1.5 rounded-xl bg-white text-indigo-700 font-bold text-xs sm:text-sm hover:bg-indigo-50 transition shadow-xs">
+          Ausgewählte Tage ausfüllen
+        </button>
+        <button onclick="clearSelectedDaysFromSelection()" class="px-3 py-1.5 rounded-xl bg-red-500/90 text-white font-semibold text-xs sm:text-sm hover:bg-red-500 transition">
+          Einträge löschen
+        </button>
+        <button onclick="clearSelection()" class="px-3 py-1.5 rounded-xl bg-indigo-700 text-indigo-100 font-medium text-xs sm:text-sm hover:bg-indigo-800 transition">
+          Auswahl aufheben
+        </button>
+      </div>
+    </div>
+
+    <!-- Kalenderblatt-Container (Dieser Bereich wird im DIN A4 Querformat gedruckt) -->
+    <main id="calendar-card" class="bg-white border border-slate-200 rounded-2xl shadow-sm flex-1 flex flex-col overflow-hidden">
+      
+      <!-- Kopfzeile des aktuellen Monatsblatts (sichtbar auf Screen & im Druck) -->
+      <div class="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <button onclick="prevMonth()" class="no-print p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition" title="Vorheriger Monat">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"></polyline></svg>
+          </button>
+          <h2 id="current-month-title" class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Januar 2026</h2>
+          <button onclick="nextMonth()" class="no-print p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition" title="Nächster Monat">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+          <button onclick="goToToday()" class="no-print ml-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-200/70 text-slate-700 hover:bg-slate-200 transition">
+            Heute
+          </button>
+        </div>
+
+        <!-- Kompakte Legende (auch im Ausdruck sichtbar!) -->
+        <div class="flex flex-wrap items-center gap-3 text-[11px] sm:text-xs">
+          <div class="flex items-center gap-1.5">
+            <span class="lu-badge px-1.5 py-0.5 rounded font-extrabold text-[10px]">🇱🇺 LU</span>
+            <span class="font-semibold text-slate-700">Feiertag Luxemburg</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded font-bold text-[10px]">🇩🇪 DE</span>
+            <span class="font-medium text-slate-600">Feiertag Deutschland</span>
+          </div>
+          <div class="hidden sm:flex items-center gap-2 border-l border-slate-200 pl-3 text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>Urlaub</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-blue-500"></span>FH</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-orange-500"></span>Arbeit</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-slate-500"></span>Wolter</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-white border border-slate-400"></span>Hiwi-Job</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-rose-500"></span>Wichtig</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-xs bg-purple-500"></span>Privat</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kalender-Raster -->
+      <div id="calendar-grid-container" class="flex-1 flex flex-col">
+        <!-- Wochentags-Header (KW + Mo bis So) -->
+        <div class="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] sm:grid-cols-[54px_repeat(7,minmax(0,1fr))] border-b border-slate-200 bg-slate-100/80 text-center text-xs font-bold text-slate-600">
+          <div class="py-2 border-r border-slate-200 text-slate-400">KW</div>
+          <div class="py-2 border-r border-slate-200">Montag</div>
+          <div class="py-2 border-r border-slate-200">Dienstag</div>
+          <div class="py-2 border-r border-slate-200">Mittwoch</div>
+          <div class="py-2 border-r border-slate-200">Donnerstag</div>
+          <div class="py-2 border-r border-slate-200">Freitag</div>
+          <div class="py-2 border-r border-slate-200 text-indigo-700 bg-indigo-50/40">Samstag</div>
+          <div class="py-2 text-rose-700 bg-rose-50/40">Sonntag</div>
+        </div>
+
+        <!-- Wochenzeilen -->
+        <div id="calendar-weeks" class="flex-1 flex flex-col divide-y divide-slate-200">
+          <!-- Per JS befüllt -->
+        </div>
+      </div>
+
+      <!-- Feiertags-Zusammenfassung des aktuellen Monats am unteren Rand des Blatts -->
+      <div id="month-holiday-footer" class="px-4 py-2 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-2">
+        <!-- Per JS befüllt -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal: Einzelnen Tag bearbeiten -->
+  <div id="day-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden animate-fadeIn">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600" id="modal-day-weekday">Montag</span>
+          <h3 class="text-lg font-extrabold text-slate-900" id="modal-day-title">1. Januar 2026</h3>
+        </div>
+        <button onclick="closeDayModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4 max-h-[80vh] overflow-y-auto">
+        <!-- Feiertags-Info Box im Modal falls vorhanden -->
+        <div id="modal-holiday-info" class="hidden flex flex-col gap-1.5"></div>
+
+        <!-- Bestehende Einträge dieses Tages -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Eingetragene Termine / Notizen</label>
+          <div id="modal-entries-list" class="flex flex-col gap-2"></div>
+        </div>
+
+        <!-- Neuen Eintrag hinzufügen / Bestehenden Eintrag bearbeiten -->
+        <form id="single-entry-form" onsubmit="saveSingleEntry(event)" class="pt-3 border-t border-slate-100 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <div id="entry-form-heading" class="text-xs font-bold uppercase tracking-wider text-slate-700">Neuen Eintrag hinzufügen</div>
+            <button type="button" id="btn-cancel-edit" onclick="cancelEditSingleEntry()" class="hidden text-xs font-semibold text-indigo-600 hover:text-indigo-800 hover:underline">
+              Bearbeitung abbrechen
+            </button>
+          </div>
+          <div>
+            <input type="text" id="entry-title" required placeholder="Titel (z. B. Urlaub, FH, Arbeit, Wolter, Hiwi-Job...)" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Kategorie / Farbe</label>
+              <select id="entry-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-indigo-500">
+                <option value="urlaub">🟢 Urlaub / Frei</option>
+                <option value="fh">🔵 FH</option>
+                <option value="arbeit">🟠 Arbeit</option>
+                <option value="wolter">⚫ Wolter</option>
+                <option value="hiwi">⚪ Hiwi-Job</option>
+                <option value="wichtig">🔴 Wichtig / Frist</option>
+                <option value="privat">🟣 Privat / Familie</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Uhrzeit / Zusatz (optional)</label>
+              <input type="text" id="entry-time" placeholder="z. B. 09:00 oder Ganztägig" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+          <div>
+            <textarea id="entry-note" rows="2" placeholder="Optionale Notiz..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500"></textarea>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" onclick="closeDayModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Schließen</button>
+            <button type="submit" id="btn-submit-entry" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs">Speichern</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Mehrere Tage gleichzeitig ausfüllen (Zeitraum oder Mehrfachauswahl) -->
+  <div id="range-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/60">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">Mehrfach-Eintragung</span>
+          <h3 class="text-lg font-extrabold text-slate-900" id="range-modal-title">Mehrere Tage gleichzeitig ausfüllen</h3>
+        </div>
+        <button onclick="closeRangeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <form onsubmit="saveRangeEntries(event)" class="p-5 flex flex-col gap-4">
+        <!-- Modus-Auswahl: Datumsbereich vs. manuell ausgewählte Tage -->
+        <div id="range-dates-section" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Startdatum</label>
+            <input type="date" id="range-start" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Enddatum</label>
+            <input type="date" id="range-end" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div id="selection-summary-box" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-xs text-indigo-900 font-medium">
+          <!-- Wird gefüllt, wenn aus der freien Mehrfachauswahl geöffnet -->
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Titel für alle ausgewählten Tage</label>
+          <input type="text" id="range-title" required placeholder="z. B. Sommerurlaub, Messe Luxemburg, Projektphase..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Kategorie / Farbe</label>
+            <select id="range-category" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-none focus:border-indigo-500">
+              <option value="urlaub">🟢 Urlaub / Frei</option>
+              <option value="fh">🔵 FH</option>
+              <option value="arbeit">🟠 Arbeit</option>
+              <option value="wolter">⚫ Wolter</option>
+              <option value="hiwi">⚪ Hiwi-Job</option>
+              <option value="wichtig">🔴 Wichtig / Frist</option>
+              <option value="privat">🟣 Privat / Familie</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Zusatz / Uhrzeit (optional)</label>
+            <input type="text" id="range-time" placeholder="z. B. Ganztägig" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Filteroptionen beim Ausfüllen -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex flex-col gap-2">
+          <div class="text-xs font-bold text-slate-700">Ausnahme-Regeln beim Eintragen:</div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="skip-weekends" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>Wochenenden (Samstag &amp; Sonntag) überspringen</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="skip-lu-holidays" class="rounded text-sky-600 focus:ring-sky-500" />
+            <span>🇱🇺 Luxemburgische Feiertage überspringen</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="skip-de-holidays" class="rounded text-amber-600 focus:ring-amber-500" />
+            <span>🇩🇪 Deutsche Feiertage überspringen</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notiz (optional)</label>
+          <textarea id="range-note" rows="2" placeholder="Optionale Beschreibung für den gesamten Zeitraum..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-indigo-500"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeRangeModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Abbrechen</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-xs">Auf alle Tage anwenden</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 1: Screenshot hochladen / einfügen -->
+  <div id="screenshot-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-xl w-full overflow-hidden flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-violet-50 to-indigo-50">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center shadow-xs">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <polyline points="21 15 16 10 5 21"></polyline>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-violet-600">KI-Terminerkennung</span>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight">Screenshot mit Terminen importieren</h3>
+          </div>
+        </div>
+        <button onclick="closeScreenshotModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-4">
+        <p class="text-xs sm:text-sm text-slate-600">
+          Füge einen Screenshot (z. B. Dienstplan, E-Mail, Kalenderübersicht oder Chat-Nachricht) per <strong>Strg+V / Cmd+V</strong> ein, ziehe die Bilddatei hierher oder wähle sie aus.
+        </p>
+
+        <!-- Dropzone -->
+        <div id="screenshot-dropzone" onclick="document.getElementById('screenshot-file-input').click()" class="relative border-2 border-dashed border-violet-300 hover:border-violet-500 bg-violet-50/40 hover:bg-violet-50/80 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center min-h-[200px]">
+          <input type="file" id="screenshot-file-input" accept="image/*" class="hidden" onchange="handleScreenshotFileSelect(event)" />
+
+          <!-- Platzhalter wenn noch kein Bild geladen -->
+          <div id="screenshot-placeholder" class="flex flex-col items-center gap-2">
+            <div class="w-12 h-12 rounded-2xl bg-white text-violet-600 shadow-xs border border-violet-100 flex items-center justify-center">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <div class="text-sm font-bold text-slate-800">Screenshot hier ablegen oder klicken</div>
+            <div class="text-xs text-slate-500">Unterstützt PNG, JPG, WEBP sowie direktes Einfügen aus der Zwischenablage (<kbd class="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[11px] font-semibold">Strg+V</kbd>)</div>
+          </div>
+
+          <!-- Bildvorschau -->
+          <div id="screenshot-preview-wrapper" class="hidden w-full flex flex-col items-center gap-2">
+            <img id="screenshot-preview-img" src="" alt="Screenshot Vorschau" class="max-h-[240px] w-auto rounded-xl border border-slate-200 shadow-sm object-contain bg-white" />
+            <span class="text-xs font-medium text-violet-700 hover:underline">Anderes Bild auswählen oder per Strg+V ersetzen</span>
+          </div>
+        </div>
+
+        <!-- Optionaler Hinweis für die KI -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Optionaler Kontext-Hinweis für die Auswertung</label>
+          <input type="text" id="screenshot-context-hint" placeholder="z. B. 'Alle Schichten als Arbeit eintragen' oder 'Bezieht sich auf März 2026'" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-violet-500" />
+        </div>
+
+        <!-- Ladeanzeige während der Gemini-Analyse -->
+        <div id="screenshot-loading" class="hidden items-center justify-center gap-3 p-3.5 rounded-xl bg-violet-50 border border-violet-200 text-violet-900 text-xs sm:text-sm font-semibold">
+          <svg class="animate-spin h-5 w-5 text-violet-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <span>KI analysiert den Screenshot und extrahiert Termine...</span>
+        </div>
+
+        <!-- Fehlermeldung -->
+        <div id="screenshot-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closeScreenshotModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Abbrechen</button>
+          <button type="button" id="btn-analyze-screenshot" disabled onclick="analyzeScreenshotWithGemini()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-xs">
+            <span>Termine auslesen &amp; prüfen</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Prüffenster (Review & Nachbearbeitung vor Übernahme in den Kalender) -->
+  <div id="review-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-6xl w-full h-[90vh] max-h-[860px] overflow-hidden flex flex-col">
+      
+      <!-- Header -->
+      <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-violet-100 text-violet-800">Prüffenster</span>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Erkannte Termine prüfen &amp; nachbearbeiten</h3>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Passe Daten, Titel, Kategorien oder Zeiträume bei Bedarf an und bestätige die Übernahme.</p>
+        </div>
+        <button onclick="closeReviewModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Zweigeteilter Hauptbereich: Links Bild-Referenz, Rechts bearbeitbare Terminliste -->
+      <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        
+        <!-- Linke Spalte: Screenshot-Referenz / Datei-Info -->
+        <div class="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 bg-slate-100/70 p-4 flex flex-col gap-3 overflow-y-auto">
+          <div id="review-image-section" class="flex flex-col gap-3 flex-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Original-Screenshot</span>
+              <button type="button" onclick="backToScreenshotUpload()" class="text-xs font-semibold text-violet-700 hover:underline">Neues Bild wählen</button>
+            </div>
+            <div class="flex-1 flex items-center justify-center bg-white rounded-xl border border-slate-200 p-2 shadow-2xs min-h-[160px]">
+              <img id="review-reference-img" src="" alt="Screenshot Referenz" class="max-h-[420px] w-auto object-contain rounded-lg" />
+            </div>
+          </div>
+          <div id="review-ics-section" class="hidden flex-col gap-2 bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+            <div class="flex items-center gap-2 text-indigo-700">
+              <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span class="text-xs font-bold uppercase tracking-wider">iCalendar-Datei (.ics)</span>
+            </div>
+            <div id="review-ics-filename" class="text-sm font-extrabold text-slate-900 break-all">kalender.ics</div>
+            <p class="text-xs text-slate-500">Alle gefundenen VEVENT-Einträge wurden automatisch ausgelesen. Du kannst Kategorien, Titel und Zeiträume vor dem Übernehmen anpassen.</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-3 text-xs text-slate-600 flex flex-col gap-2">
+            <div class="font-bold text-slate-800">Optionen für mehrtägige Einträge:</div>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="review-skip-weekends" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>Wochenenden (Sa/So) bei Zeiträumen überspringen</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="review-skip-lu" class="rounded text-sky-600 focus:ring-sky-500" />
+              <span>🇱🇺 Luxemburgische Feiertage überspringen</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" id="review-skip-de" class="rounded text-amber-600 focus:ring-amber-500" />
+              <span>🇩🇪 Deutsche Feiertage überspringen</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Rechte Spalte: Interaktive Terminliste -->
+        <div class="lg:col-span-8 flex flex-col overflow-hidden bg-white">
+          <!-- Toolbar über Liste -->
+          <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-white">
+            <div class="flex items-center gap-3">
+              <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="review-select-all" checked onchange="toggleAllReviewItems(this.checked)" class="rounded text-indigo-600 focus:ring-indigo-500" />
+                <span>Alle auswählen</span>
+              </label>
+              <span id="review-selected-counter" class="text-xs font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700">0 Termine aktiv</span>
+            </div>
+            <button type="button" onclick="addEmptyReviewRow()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+              <span>Zeile hinzufügen</span>
+            </button>
+          </div>
+
+          <!-- Scrollbare Karten/Zeilen-Liste -->
+          <div id="review-items-container" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+            <!-- Per JS befüllt -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs text-slate-500">Nur angehakte Einträge werden in den Kalender übernommen.</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeReviewModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition">Verwerfen</button>
+          <button type="button" onclick="confirmReviewImport()" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            <span>Bestätigen &amp; in Kalender übernehmen</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Dopplungen / Konflikte prüfen & zusammenfassen oder löschen -->
+  <div id="duplicate-modal" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 backdrop-blur-xs p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[88vh] overflow-hidden flex flex-col">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-amber-200 flex items-center justify-between bg-amber-50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-xs shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+              <line x1="12" y1="9" x2="12" y2="13"></line>
+              <line x1="12" y1="17" x2="12.01" y2="17"></line>
+            </svg>
+          </div>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Dubletten-Prüfung</span>
+            <h3 class="text-base sm:text-lg font-extrabold text-slate-900 leading-tight" id="duplicate-modal-title">Doppelte Termine erkannt</h3>
+          </div>
+        </div>
+        <button type="button" onclick="closeDuplicateModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-amber-100/70 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <!-- Schnellaktionen für alle Dopplungen -->
+      <div class="px-5 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span class="font-semibold text-slate-600" id="duplicate-summary-text">Bitte wähle für jede Dopplung die gewünschte Aktion:</span>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="setAllDuplicateActions('merge')" class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-bold hover:bg-indigo-200 transition">
+            Alle zusammenfassen
+          </button>
+          <button type="button" onclick="setAllDuplicateActions('delete')" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold hover:bg-rose-200 transition">
+            Alle Dopplungen löschen
+          </button>
+          <button type="button" onclick="setAllDuplicateActions('keep')" class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 font-semibold hover:bg-slate-300 transition">
+            Alle behalten
+          </button>
+        </div>
+      </div>
+
+      <!-- Liste der erkannten Dopplungen -->
+      <div id="duplicate-list-container" class="flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-3">
+        <!-- Per JS befüllt -->
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-3.5 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" onclick="closeDuplicateModal()" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition">Abbrechen</button>
+        <button type="button" onclick="applyDuplicateResolution()" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          <span>Auswahl anwenden &amp; speichern</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURATION, FEIERTAGE (DE & LU) UND STATE
+    // =========================================================================
+    const STORAGE_KEY = 'jahreskalender_de_lu_v1';
+
+    const MONTH_NAMES = [
+      'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni',
+      'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'
+    ];
+
+    const WEEKDAY_NAMES = [
+      'Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'
+    ];
+
+    const CATEGORY_STYLES = {
+      urlaub: {
+        label: 'Urlaub / Frei',
+        bg: 'bg-emerald-100',
+        text: 'text-emerald-900',
+        border: 'border-emerald-300',
+        dot: 'bg-emerald-500'
+      },
+      fh: {
+        label: 'FH',
+        bg: 'bg-blue-100',
+        text: 'text-blue-900',
+        border: 'border-blue-300',
+        dot: 'bg-blue-500'
+      },
+      arbeit: {
+        label: 'Arbeit',
+        bg: 'bg-orange-100',
+        text: 'text-orange-900',
+        border: 'border-orange-300',
+        dot: 'bg-orange-500'
+      },
+      wolter: {
+        label: 'Wolter',
+        bg: 'bg-slate-200',
+        text: 'text-slate-800',
+        border: 'border-slate-400',
+        dot: 'bg-slate-500'
+      },
+      hiwi: {
+        label: 'Hiwi-Job',
+        bg: 'bg-white',
+        text: 'text-slate-900',
+        border: 'border-slate-300',
+        dot: 'bg-slate-400'
+      },
+      wichtig: {
+        label: 'Wichtig / Frist',
+        bg: 'bg-rose-100',
+        text: 'text-rose-900',
+        border: 'border-rose-300',
+        dot: 'bg-rose-500'
+      },
+      privat: {
+        label: 'Privat / Familie',
+        bg: 'bg-purple-100',
+        text: 'text-purple-900',
+        border: 'border-purple-300',
+        dot: 'bg-purple-500'
+      }
+    };
+
+    // Gaußsche Osterformel & dynamische Feiertagsberechnung für jedes beliebige Jahr
+    const holidayCacheByYear = {};
+
+    function getEasterSunday(year) {
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+      return new Date(year, month, day);
+    }
+
+    function getRepentanceDay(year) {
+      // Buß- und Bettag (Sachsen): Mittwoch vor dem 23. November
+      const nov22 = new Date(year, 10, 22);
+      const diffToWednesday = (nov22.getDay() - 3 + 7) % 7;
+      return addDays(nov22, -diffToWednesday);
+    }
+
+    function buildYearHolidayData(year) {
+      if (holidayCacheByYear[year]) return holidayCacheByYear[year];
+
+      const easter = getEasterSunday(year);
+      const goodFriday = formatDateKey(addDays(easter, -2));
+      const easterMonday = formatDateKey(addDays(easter, 1));
+      const ascensionDay = formatDateKey(addDays(easter, 39));
+      const whitMonday = formatDateKey(addDays(easter, 50));
+      const corpusChristi = formatDateKey(addDays(easter, 60));
+
+      const lu = {
+        [`${year}-01-01`]: 'Neujahr (LU)',
+        [easterMonday]: 'Ostermontag (LU)',
+        [`${year}-05-01`]: 'Tag der Arbeit (LU)',
+        [`${year}-05-09`]: 'Europatag (LU)',
+        [ascensionDay]: 'Christi Himmelfahrt (LU)',
+        [whitMonday]: 'Pfingstmontag (LU)',
+        [`${year}-06-23`]: 'Nationalfeiertag (LU)',
+        [`${year}-08-15`]: 'Mariä Himmelfahrt (LU)',
+        [`${year}-11-01`]: 'Allerheiligen (LU)',
+        [`${year}-12-25`]: '1. Weihnachtsfeiertag (LU)',
+        [`${year}-12-26`]: '2. Weihnachtsfeiertag (LU)'
+      };
+
+      const deCommon = {
+        [`${year}-01-01`]: 'Neujahr',
+        [goodFriday]: 'Karfreitag',
+        [easterMonday]: 'Ostermontag',
+        [`${year}-05-01`]: 'Tag der Arbeit',
+        [ascensionDay]: 'Christi Himmelfahrt',
+        [whitMonday]: 'Pfingstmontag',
+        [`${year}-10-03`]: 'Tag der Deutschen Einheit',
+        [`${year}-12-25`]: '1. Weihnachtstag',
+        [`${year}-12-26`]: '2. Weihnachtstag'
+      };
+
+      holidayCacheByYear[year] = {
+        lu,
+        deCommon,
+        corpusChristi,
+        repentanceDay: formatDateKey(getRepentanceDay(year))
+      };
+      return holidayCacheByYear[year];
+    }
+
+    function getLuHolidaysForYear(year) {
+      return buildYearHolidayData(year).lu;
+    }
+
+    function getDeHolidaysForYear(year, stateCode) {
+      const data = buildYearHolidayData(year);
+      const map = { ...data.deCommon };
+
+      if (stateCode === 'RP') {
+        map[data.corpusChristi] = 'Fronleichnam';
+        map[`${year}-11-01`] = 'Allerheiligen';
+      } else if (stateCode === 'BE') {
+        map[`${year}-03-08`] = 'Internationaler Frauentag';
+      } else if (stateCode === 'BY') {
+        map[`${year}-01-06`] = 'Heilige Drei Könige';
+        map[data.corpusChristi] = 'Fronleichnam';
+        map[`${year}-08-15`] = 'Mariä Himmelfahrt';
+        map[`${year}-11-01`] = 'Allerheiligen';
+      } else if (stateCode === 'SN') {
+        map[`${year}-10-31`] = 'Reformationstag';
+        map[data.repentanceDay] = 'Buß- und Bettag';
+      }
+
+      return map;
+    }
+
+    const state = {
+      year: new Date().getFullYear(),
+      month: new Date().getMonth(),
+      deState: 'RP',
+      showLU: true,
+      showDE: true,
+      entries: {},
+      multiSelectMode: false,
+      selectedDates: new Set(),
+      isDragging: false,
+      dragStartDate: null,
+      dragHasMoved: false,
+      activeModalDate: null,
+      editingEntryIndex: null,
+      useSelectionForRangeModal: false,
+      screenshotBase64: null,
+      screenshotMimeType: null,
+      screenshotDataUrl: null,
+      reviewSourceType: 'screenshot',
+      reviewIcsFilename: '',
+      reviewItems: [],
+      pendingOperations: [],
+      duplicateConflicts: [],
+      duplicateContext: null
+    };
+
+    // =========================================================================
+    // 2. PERSISTENZ (LOCALSTORAGE) & JSON / ICS EXPORT & IMPORT
+    // =========================================================================
+    function loadFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.entries && typeof parsed.entries === 'object') {
+            state.entries = parsed.entries;
+          }
+          if (parsed.deState) {
+            state.deState = parsed.deState;
+            const selectEl = document.getElementById('de-state-select');
+            if (selectEl) selectEl.value = state.deState;
+          }
+          if (typeof parsed.showLU === 'boolean') {
+            state.showLU = parsed.showLU;
+            const toggleLu = document.getElementById('toggle-lu');
+            if (toggleLu) toggleLu.checked = state.showLU;
+          }
+          if (typeof parsed.showDE === 'boolean') {
+            state.showDE = parsed.showDE;
+            const toggleDe = document.getElementById('toggle-de');
+            if (toggleDe) toggleDe.checked = state.showDE;
+          }
+        }
+      } catch (err) {
+        console.warn('Fehler beim Laden aus localStorage:', err);
+      }
+    }
+
+    function saveToStorage() {
+      try {
+        const payload = {
+          entries: state.entries,
+          deState: state.deState,
+          showLU: state.showLU,
+          showDE: state.showDE
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('Fehler beim Speichern in localStorage:', err);
+      }
+    }
+
+    function exportJSON() {
+      try {
+        const payload = {
+          exportedAt: new Date().toISOString(),
+          deState: state.deState,
+          entries: state.entries
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `jahreskalender_backup_${state.year}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Kalender-Backup als JSON heruntergeladen.');
+      } catch (err) {
+        showToast('Fehler beim Exportieren der JSON-Datei.', true);
+      }
+    }
+
+    function importCalendarFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const fileNameLower = file.name.toLowerCase();
+      if (fileNameLower.endsWith('.ics') || file.type === 'text/calendar') {
+        importICSFile(file, event.target);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.entries && typeof parsed.entries === 'object') {
+            state.entries = parsed.entries;
+            if (parsed.deState) {
+              state.deState = parsed.deState;
+              document.getElementById('de-state-select').value = state.deState;
+            }
+            saveToStorage();
+            renderAll();
+            showToast('Kalenderdaten erfolgreich aus JSON importiert.');
+          } else {
+            showToast('Ungültiges JSON-Format.', true);
+          }
+        } catch (err) {
+          showToast('Fehler beim Lesen der Datei.', true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function importICSFile(file, inputEl) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const content = String(e.target.result || '');
+          const parsedEvents = parseICSContent(content);
+
+          if (parsedEvents.length === 0) {
+            showToast('Keine gültigen Termine (VEVENT) in der .ics-Datei gefunden.', true);
+            return;
+          }
+
+          state.reviewSourceType = 'ics';
+          state.reviewIcsFilename = file.name;
+          state.screenshotDataUrl = null;
+          state.reviewItems = parsedEvents.map((ev, index) => ({
+            id: 'ics_' + Date.now() + '_' + index,
+            selected: true,
+            title: ev.title,
+            startDate: ev.startDate,
+            endDate: ev.endDate,
+            time: ev.time,
+            category: ev.category,
+            note: ev.note
+          }));
+
+          openReviewModal();
+          showToast(`${parsedEvents.length} ${parsedEvents.length === 1 ? 'Termin' : 'Termine'} aus .ics-Datei ausgelesen.`);
+        } catch (err) {
+          showToast('Fehler beim Auslesen der .ics-Datei.', true);
+        } finally {
+          if (inputEl) inputEl.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseICSContent(icsText) {
+      // RFC 5545 Zeilenumbrüche entfalten (CRLF + Leerzeichen/Tab)
+      const unfolded = icsText.replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+      const lines = unfolded.split(/\r?\n/);
+
+      const events = [];
+      let inEvent = false;
+      let current = null;
+
+      for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (line === 'BEGIN:VEVENT') {
+          inEvent = true;
+          current = { summary: '', description: '', location: '', dtstart: '', dtend: '', dtstartParams: '', dtendParams: '' };
+          continue;
+        }
+        if (line === 'END:VEVENT' && inEvent && current) {
+          inEvent = false;
+          const mapped = buildEventFromRawICS(current);
+          if (mapped) events.push(mapped);
+          current = null;
+          continue;
+        }
+        if (!inEvent || !current) continue;
+
+        const colonIdx = line.indexOf(':');
+        if (colonIdx === -1) continue;
+
+        const propPart = line.slice(0, colonIdx);
+        const valPart = line.slice(colonIdx + 1);
+        const semiIdx = propPart.indexOf(';');
+        const propName = (semiIdx === -1 ? propPart : propPart.slice(0, semiIdx)).toUpperCase();
+        const propParams = semiIdx === -1 ? '' : propPart.slice(semiIdx + 1).toUpperCase();
+
+        if (propName === 'SUMMARY') {
+          current.summary = unescapeICSText(valPart);
+        } else if (propName === 'DESCRIPTION') {
+          current.description = unescapeICSText(valPart);
+        } else if (propName === 'LOCATION') {
+          current.location = unescapeICSText(valPart);
+        } else if (propName === 'DTSTART') {
+          current.dtstart = valPart.trim();
+          current.dtstartParams = propParams;
+        } else if (propName === 'DTEND') {
+          current.dtend = valPart.trim();
+          current.dtendParams = propParams;
+        }
+      }
+
+      return events;
+    }
+
+    function unescapeICSText(str) {
+      return str
+        .replace(/\\n/gi, ' ')
+        .replace(/\\,/g, ',')
+        .replace(/\\;/g, ';')
+        .replace(/\\\\/g, '\\')
+        .trim();
+    }
+
+    function parseICSDateValue(rawVal, params) {
+      if (!rawVal) return null;
+      // Format YYYYMMDD oder YYYYMMDDTHHMMSS(Z)
+      const dateMatch = rawVal.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);
+      if (!dateMatch) return null;
+
+      const [, yStr, mStr, dStr, hhStr, mmStr, ssStr, isUtc] = dateMatch;
+      const isDateOnly = params.includes('VALUE=DATE') || !hhStr;
+
+      if (isDateOnly) {
+        return {
+          dateKey: `${yStr}-${mStr}-${dStr}`,
+          timeStr: '',
+          isAllDay: true
+        };
+      }
+
+      let year = Number(yStr);
+      let month = Number(mStr) - 1;
+      let day = Number(dStr);
+      let hour = Number(hhStr);
+      let minute = Number(mmStr);
+      let second = Number(ssStr || '0');
+
+      if (isUtc === 'Z') {
+        const utcDate = new Date(Date.UTC(year, month, day, hour, minute, second));
+        return {
+          dateKey: formatDateKey(utcDate),
+          timeStr: `${String(utcDate.getHours()).padStart(2, '0')}:${String(utcDate.getMinutes()).padStart(2, '0')}`,
+          isAllDay: false
+        };
+      }
+
+      return {
+        dateKey: `${yStr}-${mStr}-${dStr}`,
+        timeStr: `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
+        isAllDay: false
+      };
+    }
+
+    function detectCategoryFromTitle(text) {
+      const lower = (text || '').toLowerCase();
+      if (/\b(urlaub|frei|ferien|abwesend|gleitzeit)\b/.test(lower)) return 'urlaub';
+      if (/\b(fh|hochschule|vorlesung|studium|seminar|klausur|modul|praktikum)\b/.test(lower)) return 'fh';
+      if (/\b(hiwi|hilfskraft|tutorium)\b/.test(lower)) return 'hiwi';
+      if (/\b(wolter)\b/.test(lower)) return 'wolter';
+      if (/\b(wichtig|frist|deadline|prüfung|abgabe)\b/.test(lower)) return 'wichtig';
+      if (/\b(privat|arzt|zahnarzt|geburtstag|familie|sport)\b/.test(lower)) return 'privat';
+      return 'arbeit';
+    }
+
+    function buildEventFromRawICS(raw) {
+      const startParsed = parseICSDateValue(raw.dtstart, raw.dtstartParams);
+      if (!startParsed) return null;
+
+      let endDateKey = startParsed.dateKey;
+      let timeDisplay = startParsed.timeStr;
+
+      if (raw.dtend) {
+        const endParsed = parseICSDateValue(raw.dtend, raw.dtendParams);
+        if (endParsed) {
+          if (startParsed.isAllDay) {
+            // Bei ganztägigen iCal-Terminen ist DTEND exklusiv (1 Tag abziehen)
+            const exclusiveEndObj = parseDateKey(endParsed.dateKey);
+            const inclusiveEndObj = addDays(exclusiveEndObj, -1);
+            const inclusiveKey = formatDateKey(inclusiveEndObj);
+            endDateKey = inclusiveKey >= startParsed.dateKey ? inclusiveKey : startParsed.dateKey;
+          } else {
+            endDateKey = endParsed.dateKey >= startParsed.dateKey ? endParsed.dateKey : startParsed.dateKey;
+            if (startParsed.timeStr && endParsed.timeStr && startParsed.timeStr !== endParsed.timeStr) {
+              timeDisplay = `${startParsed.timeStr} - ${endParsed.timeStr}`;
+            }
+          }
+        }
+      }
+
+      const title = raw.summary || 'Kalendertermin';
+      const noteParts = [];
+      if (raw.location) noteParts.push(`Ort: ${raw.location}`);
+      if (raw.description) noteParts.push(raw.description);
+
+      return {
+        title,
+        startDate: startParsed.dateKey,
+        endDate: endDateKey,
+        time: timeDisplay,
+        category: detectCategoryFromTitle(`${title} ${raw.description}`),
+        note: noteParts.join(' | ')
+      };
+    }
+
+    // =========================================================================
+    // 3. DATUMS- & FEIERTAGSHILFSFUNKTIONEN
+    // =========================================================================
+    function extractStartMinutes(timeStr) {
+      if (!timeStr || typeof timeStr !== 'string') return -1;
+      const trimmed = timeStr.trim().toLowerCase();
+      if (!trimmed || trimmed.includes('ganztägig')) return -1;
+      const match = trimmed.match(/(\d{1,2})[:.](\d{2})/);
+      if (!match) return 9999; // Freitext-Zusatz ohne Uhrzeit nach zeitgebundenen Terminen
+      const hours = parseInt(match[1], 10);
+      const minutes = parseInt(match[2], 10);
+      if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+        return hours * 60 + minutes;
+      }
+      return 9999;
+    }
+
+    function compareEntriesChronologically(a, b) {
+      const timeA = extractStartMinutes(a.time);
+      const timeB = extractStartMinutes(b.time);
+      if (timeA !== timeB) {
+        return timeA - timeB;
+      }
+      return (a.title || '').localeCompare(b.title || '', 'de', { sensitivity: 'base' });
+    }
+
+    function sortEntriesForDateKey(dateKey) {
+      if (Array.isArray(state.entries[dateKey])) {
+        state.entries[dateKey].sort(compareEntriesChronologically);
+      }
+    }
+
+    function sortAllEntriesChronologically() {
+      Object.keys(state.entries).forEach((dk) => {
+        sortEntriesForDateKey(dk);
+      });
+    }
+
+    function normalizeTitleForDuplicateCheck(title) {
+      return String(title || '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+    }
+
+    function isDuplicateEntry(existingEntry, newEntry) {
+      const sameTitle =
+        normalizeTitleForDuplicateCheck(existingEntry.title) ===
+        normalizeTitleForDuplicateCheck(newEntry.title);
+      if (!sameTitle) return false;
+
+      const t1 = String(existingEntry.time || '').trim().toLowerCase();
+      const t2 = String(newEntry.time || '').trim().toLowerCase();
+      // Gleicher Titel am selben Tag gilt als Dopplung, wenn Uhrzeit identisch ist oder mindestens einer ohne feste Uhrzeit ist
+      return t1 === t2 || !t1 || !t2;
+    }
+
+    function mergeEntryData(existingEntry, incomingEntry) {
+      const mergedTime =
+        existingEntry.time && incomingEntry.time && existingEntry.time !== incomingEntry.time
+          ? `${existingEntry.time} / ${incomingEntry.time}`
+          : existingEntry.time || incomingEntry.time || '';
+
+      const notes = [];
+      if (existingEntry.note && existingEntry.note.trim()) notes.push(existingEntry.note.trim());
+      if (
+        incomingEntry.note &&
+        incomingEntry.note.trim() &&
+        incomingEntry.note.trim() !== existingEntry.note?.trim()
+      ) {
+        notes.push(incomingEntry.note.trim());
+      }
+
+      return {
+        ...existingEntry,
+        title: existingEntry.title || incomingEntry.title,
+        category: existingEntry.category || incomingEntry.category,
+        time: mergedTime,
+        note: notes.join(' | ')
+      };
+    }
+
+    function queueEntriesWithDuplicateCheck(operations, context = {}) {
+      const conflicts = [];
+      const stagedByDate = {};
+
+      operations.forEach((op, opIdx) => {
+        const dk = op.dateKey;
+        const existingList = state.entries[dk] || [];
+        const stagedList = stagedByDate[dk] || [];
+
+        const existingMatchIdx = existingList.findIndex((item) => isDuplicateEntry(item, op.entry));
+        const stagedMatch = stagedList.find((item) => isDuplicateEntry(item.entry, op.entry));
+
+        if (existingMatchIdx !== -1) {
+          conflicts.push({
+            id: `dup_${opIdx}_${Date.now()}`,
+            opIndex: opIdx,
+            dateKey: dk,
+            existingEntry: { ...existingList[existingMatchIdx] },
+            existingIndex: existingMatchIdx,
+            existingSource: 'calendar',
+            incomingEntry: { ...op.entry },
+            action: 'merge'
+          });
+        } else if (stagedMatch) {
+          conflicts.push({
+            id: `dup_${opIdx}_${Date.now()}`,
+            opIndex: opIdx,
+            dateKey: dk,
+            existingEntry: { ...stagedMatch.entry },
+            existingOpIndex: stagedMatch.opIndex,
+            existingSource: 'batch',
+            incomingEntry: { ...op.entry },
+            action: 'merge'
+          });
+        } else {
+          if (!stagedByDate[dk]) stagedByDate[dk] = [];
+          stagedByDate[dk].push({ opIndex: opIdx, entry: op.entry });
+        }
+      });
+
+      if (conflicts.length === 0) {
+        commitEntryOperations(operations, [], context);
+        return;
+      }
+
+      state.pendingOperations = operations;
+      state.duplicateConflicts = conflicts;
+      state.duplicateContext = context;
+      openDuplicateModal();
+    }
+
+    function openDuplicateModal() {
+      const count = state.duplicateConflicts.length;
+      document.getElementById('duplicate-modal-title').textContent =
+        count === 1 ? '1 doppelter Termin erkannt' : `${count} doppelte Termine erkannt`;
+      document.getElementById('duplicate-summary-text').textContent =
+        'Für diese Termine existiert am selben Tag bereits ein gleicher Eintrag:';
+
+      renderDuplicateConflictsList();
+
+      const modal = document.getElementById('duplicate-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeDuplicateModal() {
+      const modal = document.getElementById('duplicate-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.pendingOperations = [];
+      state.duplicateConflicts = [];
+      state.duplicateContext = null;
+    }
+
+    function setDuplicateAction(conflictIdx, action) {
+      if (!state.duplicateConflicts[conflictIdx]) return;
+      state.duplicateConflicts[conflictIdx].action = action;
+      renderDuplicateConflictsList();
+    }
+
+    function setAllDuplicateActions(action) {
+      state.duplicateConflicts.forEach((c) => {
+        c.action = action;
+      });
+      renderDuplicateConflictsList();
+    }
+
+    function renderDuplicateConflictsList() {
+      const container = document.getElementById('duplicate-list-container');
+      container.innerHTML = '';
+
+      state.duplicateConflicts.forEach((conflict, idx) => {
+        const dateObj = parseDateKey(conflict.dateKey);
+        const formattedDate = `${WEEKDAY_NAMES[dateObj.getDay()].slice(0, 2)}, ${dateObj.toLocaleDateString('de-DE')}`;
+        const existingStyle = CATEGORY_STYLES[conflict.existingEntry.category] || CATEGORY_STYLES.arbeit;
+        const incomingStyle = CATEGORY_STYLES[conflict.incomingEntry.category] || CATEGORY_STYLES.arbeit;
+
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col gap-3';
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-800 bg-white border border-slate-200 px-2.5 py-1 rounded-lg">
+              📅 ${formattedDate}
+            </span>
+            <span class="text-[11px] font-semibold text-amber-700">
+              ${conflict.existingSource === 'calendar' ? 'Bereits im Kalender vorhanden' : 'Mehrfach im Import enthalten'}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg bg-white border border-slate-200">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Vorhandener Termin</div>
+              <div class="flex items-center gap-1.5 font-bold text-slate-900">
+                <span class="w-2 h-2 rounded-full shrink-0 ${existingStyle.dot}"></span>
+                <span class="truncate">${escapeHtml(conflict.existingEntry.title)}</span>
+              </div>
+              <div class="text-[11px] text-slate-600 mt-0.5 pl-3.5">
+                ${escapeHtml(existingStyle.label)}${conflict.existingEntry.time ? ` • ${escapeHtml(conflict.existingEntry.time)}` : ''}
+              </div>
+              ${conflict.existingEntry.note ? `<div class="text-[11px] text-slate-500 mt-0.5 pl-3.5 truncate">${escapeHtml(conflict.existingEntry.note)}</div>` : ''}
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-white border border-amber-300/80">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-amber-600 mb-1">Neuer Termin</div>
+              <div class="flex items-center gap-1.5 font-bold text-slate-900">
+                <span class="w-2 h-2 rounded-full shrink-0 ${incomingStyle.dot}"></span>
+                <span class="truncate">${escapeHtml(conflict.incomingEntry.title)}</span>
+              </div>
+              <div class="text-[11px] text-slate-600 mt-0.5 pl-3.5">
+                ${escapeHtml(incomingStyle.label)}${conflict.incomingEntry.time ? ` • ${escapeHtml(conflict.incomingEntry.time)}` : ''}
+              </div>
+              ${conflict.incomingEntry.note ? `<div class="text-[11px] text-slate-500 mt-0.5 pl-3.5 truncate">${escapeHtml(conflict.incomingEntry.note)}</div>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 pt-1">
+            <button type="button" onclick="setDuplicateAction(${idx}, 'merge')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+              conflict.action === 'merge'
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+              Zusammenfassen
+            </button>
+            <button type="button" onclick="setDuplicateAction(${idx}, 'delete')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+              conflict.action === 'delete'
+                ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+              Dopplung löschen
+            </button>
+            <button type="button" onclick="setDuplicateAction(${idx}, 'keep')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+              conflict.action === 'keep'
+                ? 'bg-slate-800 text-white border-slate-800 shadow-2xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }">
+              Beide behalten
+            </button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function applyDuplicateResolution() {
+      const operations = [...state.pendingOperations];
+      const conflicts = [...state.duplicateConflicts];
+      const context = state.duplicateContext || {};
+      closeDuplicateModal();
+      commitEntryOperations(operations, conflicts, context);
+    }
+
+    function commitEntryOperations(operations, conflicts, context = {}) {
+      const conflictByOpIndex = new Map();
+      conflicts.forEach((c) => conflictByOpIndex.set(c.opIndex, c));
+
+      const affectedDates = new Set();
+      let addedCount = 0;
+      let mergedCount = 0;
+      let deletedCount = 0;
+
+      operations.forEach((op, opIdx) => {
+        const dk = op.dateKey;
+        if (!state.entries[dk]) state.entries[dk] = [];
+        const conflict = conflictByOpIndex.get(opIdx);
+
+        if (!conflict) {
+          state.entries[dk].push({
+            id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+            ...op.entry
+          });
+          affectedDates.add(dk);
+          addedCount++;
+          return;
+        }
+
+        if (conflict.action === 'delete') {
+          deletedCount++;
+          return;
+        }
+
+        if (conflict.action === 'merge') {
+          const targetIdx = state.entries[dk].findIndex((item) => isDuplicateEntry(item, op.entry));
+          if (targetIdx !== -1) {
+            state.entries[dk][targetIdx] = mergeEntryData(state.entries[dk][targetIdx], op.entry);
+            affectedDates.add(dk);
+            mergedCount++;
+          } else {
+            state.entries[dk].push({
+              id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+              ...op.entry
+            });
+            affectedDates.add(dk);
+            addedCount++;
+          }
+          return;
+        }
+
+        // 'keep': Beide Einträge behalten
+        state.entries[dk].push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+          ...op.entry
+        });
+        affectedDates.add(dk);
+        addedCount++;
+      });
+
+      affectedDates.forEach((dk) => {
+        sortEntriesForDateKey(dk);
+      });
+
+      saveToStorage();
+
+      if (context.afterCommit) {
+        context.afterCommit({ addedCount, mergedCount, deletedCount });
+      }
+
+      if (state.activeModalDate) {
+        renderModalEntriesList();
+      }
+      renderAll();
+
+      const summaryParts = [];
+      if (addedCount > 0) summaryParts.push(`${addedCount} hinzugefügt`);
+      if (mergedCount > 0) summaryParts.push(`${mergedCount} zusammengefasst`);
+      if (deletedCount > 0) summaryParts.push(`${deletedCount} Dopplung(en) verworfen`);
+
+      if (summaryParts.length > 0) {
+        showToast(`Kalender aktualisiert: ${summaryParts.join(', ')}.`);
+      } else {
+        showToast('Keine neuen Änderungen übernommen.');
+      }
+    }
+
+    function formatDateKey(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseDateKey(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(dateObj, days) {
+      const copy = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      copy.setDate(copy.getDate() + days);
+      return copy;
+    }
+
+    function getISOWeekNumber(dateObj) {
+      const temp = new Date(Date.UTC(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()));
+      const dayNum = temp.getUTCDay() || 7;
+      temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+      return Math.ceil((((temp - yearStart) / 86400000) + 1) / 7);
+    }
+
+    function getHolidaysForDateKey(dateKey) {
+      const year = Number(dateKey.slice(0, 4));
+      const luMap = getLuHolidaysForYear(year);
+      const deMap = getDeHolidaysForYear(year, state.deState);
+      const rawLu = luMap[dateKey] || null;
+      const rawDe = deMap[dateKey] || null;
+      return {
+        lu: state.showLU ? rawLu : null,
+        de: state.showDE ? rawDe : null,
+        rawLu,
+        rawDe
+      };
+    }
+
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold text-white transition transform translate-y-0 ${
+        isError ? 'bg-rose-600' : 'bg-slate-900'
+      }`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3000);
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION, FILTER & MEHRFACHAUSWAHL
+    // =========================================================================
+    function renderYearSelectOptions() {
+      const selectEl = document.getElementById('year-select');
+      if (!selectEl) return;
+      const currentYear = new Date().getFullYear();
+      const minYear = Math.min(2024, currentYear - 2, state.year - 2);
+      const maxYear = Math.max(2035, currentYear + 8, state.year + 5);
+
+      selectEl.innerHTML = '';
+      for (let y = minYear; y <= maxYear; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y);
+        if (y === state.year) opt.selected = true;
+        selectEl.appendChild(opt);
+      }
+    }
+
+    function setYear(year) {
+      state.year = Number(year);
+      renderYearSelectOptions();
+      renderAll();
+    }
+
+    function changeYearBy(delta) {
+      setYear(state.year + delta);
+    }
+
+    function setMonth(monthIdx) {
+      state.month = monthIdx;
+      renderAll();
+    }
+
+    function prevMonth() {
+      if (state.month === 0) {
+        state.year -= 1;
+        state.month = 11;
+        renderYearSelectOptions();
+        renderAll();
+      } else {
+        setMonth(state.month - 1);
+      }
+    }
+
+    function nextMonth() {
+      if (state.month === 11) {
+        state.year += 1;
+        state.month = 0;
+        renderYearSelectOptions();
+        renderAll();
+      } else {
+        setMonth(state.month + 1);
+      }
+    }
+
+    function goToToday(highlightPulse = false) {
+      const now = new Date();
+      state.year = now.getFullYear();
+      state.month = now.getMonth();
+      renderYearSelectOptions();
+      renderAll();
+
+      if (highlightPulse) {
+        requestAnimationFrame(() => {
+          const todayCell = document.querySelector('.day-cell.is-today-cell');
+          if (todayCell) {
+            todayCell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            todayCell.animate(
+              [
+                { transform: 'scale(1)', backgroundColor: 'rgba(79, 70, 229, 0.20)' },
+                { transform: 'scale(1.015)', backgroundColor: 'rgba(79, 70, 229, 0.06)' },
+                { transform: 'scale(1)' }
+              ],
+              { duration: 650, easing: 'ease-out' }
+            );
+          }
+        });
+      }
+    }
+
+    function getCurrentTimePercentOfDay() {
+      const now = new Date();
+      const minutesPassed = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+      const pct = (minutesPassed / 1440) * 100;
+      return Math.min(98, Math.max(2, pct));
+    }
+
+    function updateLiveTimeLinePosition() {
+      const lineEl = document.getElementById('today-time-line');
+      if (!lineEl) return;
+      const now = new Date();
+      const pct = getCurrentTimePercentOfDay();
+      lineEl.style.top = `${pct.toFixed(2)}%`;
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')} Uhr`;
+      lineEl.title = `Aktuelle Uhrzeit: ${timeStr}`;
+    }
+
+    function toggleHolidayFilter() {
+      state.showLU = document.getElementById('toggle-lu').checked;
+      state.showDE = document.getElementById('toggle-de').checked;
+      saveToStorage();
+      renderAll();
+    }
+
+    function changeDeState(newState) {
+      state.deState = newState;
+      saveToStorage();
+      renderAll();
+    }
+
+    function printCurrentMonth() {
+      window.print();
+    }
+
+    function toggleMultiSelectMode() {
+      state.multiSelectMode = !state.multiSelectMode;
+      const btn = document.getElementById('btn-multi-mode');
+      const label = document.getElementById('multi-mode-label');
+      if (state.multiSelectMode) {
+        btn.classList.add('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+        btn.classList.remove('border-slate-300', 'bg-white', 'text-slate-700');
+        label.textContent = 'Mehrfachauswahl: An';
+      } else {
+        btn.classList.remove('border-indigo-600', 'bg-indigo-50', 'text-indigo-700');
+        btn.classList.add('border-slate-300', 'bg-white', 'text-slate-700');
+        label.textContent = 'Mehrfachauswahl: Aus';
+      }
+      updateSelectionToolbar();
+    }
+
+    function toggleDateSelection(dateKey) {
+      if (state.selectedDates.has(dateKey)) {
+        state.selectedDates.delete(dateKey);
+      } else {
+        state.selectedDates.add(dateKey);
+      }
+      updateSelectionUI();
+    }
+
+    function selectDateRange(startKey, endKey) {
+      const d1 = parseDateKey(startKey);
+      const d2 = parseDateKey(endKey);
+      const start = d1 <= d2 ? d1 : d2;
+      const end = d1 <= d2 ? d2 : d1;
+
+      state.selectedDates.clear();
+      let cur = new Date(start);
+      while (cur <= end) {
+        state.selectedDates.add(formatDateKey(cur));
+        cur = addDays(cur, 1);
+      }
+      updateSelectionUI();
+    }
+
+    function clearSelection() {
+      state.selectedDates.clear();
+      updateSelectionUI();
+    }
+
+    function clearSelectedDaysFromSelection() {
+      if (state.selectedDates.size === 0) return;
+      let removedDays = 0;
+      state.selectedDates.forEach((dk) => {
+        if (state.entries[dk]) {
+          delete state.entries[dk];
+          removedDays++;
+        }
+      });
+      saveToStorage();
+      clearSelection();
+      renderAll();
+      showToast(`Einträge an ${removedDays} ${removedDays === 1 ? 'Tag' : 'Tagen'} gelöscht.`);
+    }
+
+    function updateSelectionToolbar() {
+      const toolbar = document.getElementById('selection-toolbar');
+      const countBadge = document.getElementById('selected-count-badge');
+      const previewEl = document.getElementById('selected-range-preview');
+
+      if (state.selectedDates.size > 0 || state.multiSelectMode) {
+        toolbar.classList.remove('hidden');
+        const count = state.selectedDates.size;
+        countBadge.textContent = `${count} ${count === 1 ? 'Tag' : 'Tage'} ausgewählt`;
+        if (count > 0) {
+          const sorted = Array.from(state.selectedDates).sort();
+          const firstStr = parseDateKey(sorted[0]).toLocaleDateString('de-DE');
+          const lastStr = parseDateKey(sorted[sorted.length - 1]).toLocaleDateString('de-DE');
+          previewEl.textContent =
+            count === 1 ? `Ausgewählt: ${firstStr}` : `Zeitraum / Auswahl: ${firstStr} bis ${lastStr}`;
+        } else {
+          previewEl.textContent = 'Klicke Tage an oder ziehe mit der Maus über mehrere Tage.';
+        }
+      } else {
+        toolbar.classList.add('hidden');
+      }
+    }
+
+    function updateSelectionUI() {
+      document.querySelectorAll('.day-cell').forEach((cell) => {
+        const dk = cell.dataset.dateKey;
+        if (state.selectedDates.has(dk)) {
+          cell.classList.add('is-selected');
+        } else {
+          cell.classList.remove('is-selected');
+        }
+      });
+      updateSelectionToolbar();
+    }
+
+    window.addEventListener('mouseup', () => {
+      if (state.isDragging) {
+        state.isDragging = false;
+        state.dragStartDate = null;
+      }
+    });
+
+    // =========================================================================
+    // 5. KALENDER-RENDERING (TABS, ÜBERLAPPENDE WOCHEN & MONATSBLATT)
+    // =========================================================================
+    function renderAll() {
+      renderMonthTabs();
+      renderCalendarGrid();
+      updateSelectionToolbar();
+    }
+
+    function renderMonthTabs() {
+      const nav = document.getElementById('month-tabs');
+      nav.innerHTML = '';
+
+      MONTH_NAMES.forEach((name, idx) => {
+        const isActive = idx === state.month;
+        const prefix = `${state.year}-${String(idx + 1).padStart(2, '0')}-`;
+
+        let entryCount = 0;
+        Object.keys(state.entries).forEach((dk) => {
+          if (dk.startsWith(prefix)) {
+            entryCount += state.entries[dk].length;
+          }
+        });
+
+        const hasLuHoliday =
+          state.showLU && Object.keys(getLuHolidaysForYear(state.year)).some((dk) => dk.startsWith(prefix));
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => setMonth(idx);
+        btn.className = `relative px-2.5 py-2 rounded-xl text-xs font-bold transition flex flex-col items-center justify-center gap-0.5 border ${
+          isActive
+            ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-white hover:border-slate-300'
+        }`;
+
+        btn.innerHTML = `
+          <span class="truncate max-w-full">${name}</span>
+          <div class="flex items-center gap-1 h-3.5">
+            ${
+              entryCount > 0
+                ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${
+                    isActive ? 'bg-white text-indigo-700' : 'bg-indigo-100 text-indigo-700'
+                  }">${entryCount}</span>`
+                : ''
+            }
+            ${
+              hasLuHoliday
+                ? `<span class="w-2 h-2 rounded-full bg-gradient-to-r from-red-500 to-sky-400" title="Luxemburgischer Feiertag in diesem Monat"></span>`
+                : ''
+            }
+          </div>
+        `;
+        nav.appendChild(btn);
+      });
+    }
+
+    function renderCalendarGrid() {
+      document.getElementById('current-month-title').textContent = `${MONTH_NAMES[state.month]} ${state.year}`;
+
+      const weeksContainer = document.getElementById('calendar-weeks');
+      weeksContainer.innerHTML = '';
+
+      const firstOfMonth = new Date(state.year, state.month, 1);
+      const lastOfMonth = new Date(state.year, state.month + 1, 0);
+
+      // Montag als Wochenbeginn (0 = Mo, ..., 6 = So)
+      const startOffset = (firstOfMonth.getDay() + 6) % 7;
+      const gridStart = addDays(firstOfMonth, -startOffset);
+
+      const endOffset = (7 - ((lastOfMonth.getDay() + 6) % 7) - 1 + 7) % 7;
+      const gridEnd = addDays(lastOfMonth, endOffset);
+
+      const todayKey = formatDateKey(new Date());
+      const monthHolidaysList = [];
+
+      let cur = new Date(gridStart);
+      let weekCount = 0;
+
+      while (cur <= gridEnd) {
+        weekCount++;
+        const weekRow = document.createElement('div');
+        weekRow.className =
+          'grid grid-cols-[44px_repeat(7,minmax(0,1fr))] sm:grid-cols-[54px_repeat(7,minmax(0,1fr))] flex-1';
+
+        const kwNumber = getISOWeekNumber(cur);
+        const kwCell = document.createElement('div');
+        kwCell.className =
+          'border-r border-slate-200 bg-slate-50/80 flex items-center justify-center text-[11px] font-bold text-slate-400';
+        kwCell.textContent = kwNumber;
+        weekRow.appendChild(kwCell);
+
+        for (let dayIdx = 0; dayIdx < 7; dayIdx++) {
+          const cellDate = new Date(cur);
+          const dateKey = formatDateKey(cellDate);
+          const isCurrentMonth = cellDate.getMonth() === state.month && cellDate.getFullYear() === state.year;
+          const isWeekend = dayIdx >= 5;
+          const isToday = dateKey === todayKey;
+          const holidays = getHolidaysForDateKey(dateKey);
+          const dayEntries = [...(state.entries[dateKey] || [])].sort(compareEntriesChronologically);
+
+          if (isCurrentMonth) {
+            if (holidays.lu) {
+              monthHolidaysList.push({
+                dateStr: `${cellDate.getDate()}.${cellDate.getMonth() + 1}.`,
+                label: holidays.lu,
+                type: 'LU'
+              });
+            }
+            if (holidays.de && holidays.de !== holidays.lu?.replace(' (LU)', '')) {
+              monthHolidaysList.push({
+                dateStr: `${cellDate.getDate()}.${cellDate.getMonth() + 1}.`,
+                label: holidays.de,
+                type: 'DE'
+              });
+            }
+          }
+
+          const cell = document.createElement('div');
+          cell.dataset.dateKey = dateKey;
+
+          let bgClasses = isCurrentMonth
+            ? isWeekend
+              ? 'bg-slate-50/60'
+              : 'bg-white'
+            : 'bg-slate-100/75 text-slate-400 is-other-month';
+
+          if (holidays.lu) {
+            bgClasses += ' lu-holiday-card';
+          }
+          if (isToday) {
+            bgClasses += ' is-today-cell';
+          }
+          if (state.selectedDates.has(dateKey)) {
+            bgClasses += ' is-selected';
+          }
+
+          cell.className = `day-cell relative min-h-[92px] sm:min-h-[112px] p-1.5 sm:p-2 flex flex-col gap-1 cursor-pointer transition hover:bg-indigo-50/40 ${
+            dayIdx < 6 ? 'border-r border-slate-200' : ''
+          } ${bgClasses}`;
+
+          // Maus-Interaktion: Einzelklick oder Drag über mehrere Tage
+          cell.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            state.isDragging = true;
+            state.dragStartDate = dateKey;
+            state.dragHasMoved = false;
+          });
+
+          cell.addEventListener('mouseenter', () => {
+            if (state.isDragging && state.dragStartDate && state.dragStartDate !== dateKey) {
+              state.dragHasMoved = true;
+              selectDateRange(state.dragStartDate, dateKey);
+            }
+          });
+
+          cell.addEventListener('click', () => {
+            if (state.dragHasMoved) {
+              state.dragHasMoved = false;
+              return;
+            }
+            if (state.multiSelectMode) {
+              toggleDateSelection(dateKey);
+            } else {
+              openDayModal(dateKey);
+            }
+          });
+
+          // Tageszahl + ggf. Monatskürzel bei überlappenden Tagen
+          const dayLabel = isCurrentMonth
+            ? `${cellDate.getDate()}`
+            : `${cellDate.getDate()}. ${MONTH_NAMES[cellDate.getMonth()].slice(0, 3)}`;
+
+          let badgesHtml = '';
+          if (holidays.lu) {
+            badgesHtml += `<div class="lu-badge text-[9px] sm:text-[10px] font-extrabold px-1.5 py-0.5 rounded truncate leading-tight" title="${escapeHtml(holidays.lu)}">🇱🇺 ${escapeHtml(holidays.lu)}</div>`;
+          }
+          if (holidays.de) {
+            badgesHtml += `<div class="bg-amber-100 text-amber-900 border border-amber-300 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded truncate leading-tight" title="${escapeHtml(holidays.de)}">🇩🇪 ${escapeHtml(holidays.de)}</div>`;
+          }
+
+          let entriesHtml = '';
+          dayEntries.forEach((entry) => {
+            const st = CATEGORY_STYLES[entry.category] || CATEGORY_STYLES.arbeit;
+            entriesHtml += `
+              <div class="entry-pill px-1.5 py-0.5 rounded border text-[10px] sm:text-[11px] font-semibold truncate leading-tight flex items-center gap-1 ${st.bg} ${st.text} ${st.border}" title="${escapeHtml(entry.title)}${entry.time ? ' (' + escapeHtml(entry.time) + ')' : ''}">
+                <span class="entry-pill-dot w-1.5 h-1.5 rounded-full shrink-0 ${st.dot}"></span>
+                <span class="entry-pill-text truncate">${entry.time ? `<span class="opacity-75">${escapeHtml(entry.time)}</span> ` : ''}${escapeHtml(entry.title)}</span>
+              </div>
+            `;
+          });
+
+          const nowLineHtml = isToday
+            ? `<div id="today-time-line" class="current-time-line no-print" style="top: ${getCurrentTimePercentOfDay().toFixed(2)}%;" title="Aktuelle Uhrzeit"></div>`
+            : '';
+
+          cell.innerHTML = `
+            ${nowLineHtml}
+            <div class="flex items-center justify-between gap-1 relative z-10">
+              <span class="text-xs sm:text-sm font-bold leading-none ${
+                isToday
+                  ? 'px-1.5 py-0.5 rounded-full bg-indigo-600 text-white shadow-2xs'
+                  : isCurrentMonth
+                  ? isWeekend
+                    ? 'text-slate-700'
+                    : 'text-slate-900'
+                  : 'text-slate-400 font-medium text-[11px]'
+              }">${dayLabel}</span>
+              ${isToday ? '<span class="text-[9px] font-extrabold uppercase tracking-wider text-indigo-600">Heute</span>' : ''}
+            </div>
+            <div class="flex flex-col gap-0.5 overflow-hidden relative z-10">
+              ${badgesHtml}
+              ${entriesHtml}
+            </div>
+          `;
+
+          weekRow.appendChild(cell);
+          cur = addDays(cur, 1);
+        }
+
+        weeksContainer.appendChild(weekRow);
+      }
+
+      weeksContainer.style.gridTemplateRows = `repeat(${weekCount}, minmax(0, 1fr))`;
+
+      // Feiertags-Zusammenfassung im Footer des Monatsblatts
+      const footer = document.getElementById('month-holiday-footer');
+      if (monthHolidaysList.length === 0) {
+        footer.innerHTML = `<span class="text-slate-400">Keine gesetzlichen Feiertage (DE/LU) in diesem Monat.</span>`;
+      } else {
+        footer.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-bold text-slate-700">Feiertage im ${MONTH_NAMES[state.month]}:</span>
+            ${monthHolidaysList
+              .map((h) =>
+                h.type === 'LU'
+                  ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md lu-badge font-bold text-[10px]">${h.dateStr} 🇱🇺 ${escapeHtml(h.label)}</span>`
+                  : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 font-semibold text-[10px]">${h.dateStr} 🇩🇪 ${escapeHtml(h.label)}</span>`
+              )
+              .join('')}
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 6. TAGES-MODAL (EINZELN BEARBEITEN) & ZEITRAUM-MODAL
+    // =========================================================================
+    function openDayModal(dateKey) {
+      state.activeModalDate = dateKey;
+      state.editingEntryIndex = null;
+      const dateObj = parseDateKey(dateKey);
+
+      document.getElementById('modal-day-weekday').textContent = WEEKDAY_NAMES[dateObj.getDay()];
+      document.getElementById('modal-day-title').textContent = `${dateObj.getDate()}. ${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getFullYear()}`;
+
+      const holidays = getHolidaysForDateKey(dateKey);
+      const holidayBox = document.getElementById('modal-holiday-info');
+      holidayBox.innerHTML = '';
+      if (holidays.lu || holidays.de) {
+        holidayBox.classList.remove('hidden');
+        if (holidays.lu) {
+          holidayBox.innerHTML += `<div class="px-3 py-1.5 rounded-xl lu-badge text-xs font-bold">🇱🇺 Feiertag Luxemburg: ${escapeHtml(holidays.lu)}</div>`;
+        }
+        if (holidays.de) {
+          holidayBox.innerHTML += `<div class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">🇩🇪 Feiertag Deutschland: ${escapeHtml(holidays.de)}</div>`;
+        }
+      } else {
+        holidayBox.classList.add('hidden');
+      }
+
+      renderModalEntriesList();
+      resetEntryFormUI();
+
+      const modal = document.getElementById('day-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => document.getElementById('entry-title').focus(), 50);
+    }
+
+    function closeDayModal() {
+      const modal = document.getElementById('day-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      state.activeModalDate = null;
+      state.editingEntryIndex = null;
+    }
+
+    function resetEntryFormUI() {
+      state.editingEntryIndex = null;
+      document.getElementById('entry-form-heading').textContent = 'Neuen Eintrag hinzufügen';
+      document.getElementById('btn-cancel-edit').classList.add('hidden');
+      document.getElementById('btn-submit-entry').textContent = 'Speichern';
+      document.getElementById('entry-title').value = '';
+      document.getElementById('entry-category').value = 'urlaub';
+      document.getElementById('entry-time').value = '';
+      document.getElementById('entry-note').value = '';
+    }
+
+    function startEditSingleEntry(index) {
+      if (!state.activeModalDate || !state.entries[state.activeModalDate]) return;
+      sortEntriesForDateKey(state.activeModalDate);
+      const entry = state.entries[state.activeModalDate][index];
+      if (!entry) return;
+
+      state.editingEntryIndex = index;
+      document.getElementById('entry-form-heading').textContent = 'Eintrag bearbeiten';
+      document.getElementById('btn-cancel-edit').classList.remove('hidden');
+      document.getElementById('btn-submit-entry').textContent = 'Änderungen speichern';
+
+      document.getElementById('entry-title').value = entry.title || '';
+      document.getElementById('entry-category').value = CATEGORY_STYLES[entry.category] ? entry.category : 'arbeit';
+      document.getElementById('entry-time').value = entry.time || '';
+      document.getElementById('entry-note').value = entry.note || '';
+
+      renderModalEntriesList();
+      const titleInput = document.getElementById('entry-title');
+      titleInput.focus();
+      titleInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelEditSingleEntry() {
+      resetEntryFormUI();
+      renderModalEntriesList();
+    }
+
+    function renderModalEntriesList() {
+      const list = document.getElementById('modal-entries-list');
+      sortEntriesForDateKey(state.activeModalDate);
+      const entries = state.entries[state.activeModalDate] || [];
+      list.innerHTML = '';
+
+      if (entries.length === 0) {
+        list.innerHTML = `<div class="text-xs text-slate-400 italic py-2">Noch keine Einträge für diesen Tag vorhanden.</div>`;
+        return;
+      }
+
+      entries.forEach((entry, idx) => {
+        const style = CATEGORY_STYLES[entry.category] || CATEGORY_STYLES.arbeit;
+        const isBeingEdited = state.editingEntryIndex === idx;
+        const item = document.createElement('div');
+        item.className = `p-2.5 rounded-xl border flex items-start justify-between gap-2 transition ${style.bg} ${
+          isBeingEdited ? 'ring-2 ring-indigo-600 border-indigo-600' : style.border
+        }`;
+        item.innerHTML = `
+          <div class="min-w-0 flex-1 cursor-pointer" onclick="startEditSingleEntry(${idx})" title="Klicken zum Bearbeiten">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="w-2 h-2 rounded-full ${style.dot}"></span>
+              <span class="text-xs sm:text-sm font-bold ${style.text} truncate">${escapeHtml(entry.title)}</span>
+              ${entry.time ? `<span class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-white/70 text-slate-700">${escapeHtml(entry.time)}</span>` : ''}
+              ${isBeingEdited ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-600 text-white">Wird bearbeitet</span>` : ''}
+            </div>
+            ${entry.note ? `<p class="text-xs text-slate-700 mt-1 pl-3.5">${escapeHtml(entry.note)}</p>` : ''}
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="startEditSingleEntry(${idx})" class="p-1.5 rounded-lg text-slate-600 hover:text-indigo-700 hover:bg-white/80 transition" title="Bearbeiten">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+              </svg>
+            </button>
+            <button type="button" onclick="deleteSingleEntry(${idx})" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-600 hover:bg-white/80 transition" title="Löschen">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+            </button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    function saveSingleEntry(event) {
+      event.preventDefault();
+      if (!state.activeModalDate) return;
+
+      const title = document.getElementById('entry-title').value.trim();
+      if (!title) return;
+
+      const category = document.getElementById('entry-category').value;
+      const time = document.getElementById('entry-time').value.trim();
+      const note = document.getElementById('entry-note').value.trim();
+
+      if (!state.entries[state.activeModalDate]) {
+        state.entries[state.activeModalDate] = [];
+      }
+
+      if (state.editingEntryIndex !== null && state.entries[state.activeModalDate][state.editingEntryIndex]) {
+        const existing = state.entries[state.activeModalDate][state.editingEntryIndex];
+        state.entries[state.activeModalDate][state.editingEntryIndex] = {
+          ...existing,
+          title,
+          category,
+          time,
+          note
+        };
+        sortEntriesForDateKey(state.activeModalDate);
+        saveToStorage();
+        resetEntryFormUI();
+        renderModalEntriesList();
+        renderAll();
+        showToast('Änderungen gespeichert.');
+      } else {
+        const targetDateKey = state.activeModalDate;
+        resetEntryFormUI();
+        queueEntriesWithDuplicateCheck(
+          [
+            {
+              dateKey: targetDateKey,
+              entry: { title, category, time, note }
+            }
+          ],
+          {}
+        );
+      }
+    }
+
+    function deleteSingleEntry(index) {
+      if (!state.activeModalDate || !state.entries[state.activeModalDate]) return;
+      sortEntriesForDateKey(state.activeModalDate);
+      state.entries[state.activeModalDate].splice(index, 1);
+      if (state.entries[state.activeModalDate].length === 0) {
+        delete state.entries[state.activeModalDate];
+      }
+      if (state.editingEntryIndex === index) {
+        resetEntryFormUI();
+      } else if (state.editingEntryIndex !== null && state.editingEntryIndex > index) {
+        state.editingEntryIndex--;
+      }
+      saveToStorage();
+      renderModalEntriesList();
+      renderAll();
+      showToast('Eintrag entfernt.');
+    }
+
+    function openRangeModal() {
+      state.useSelectionForRangeModal = false;
+      document.getElementById('range-modal-title').textContent = 'Zeitraum gleichzeitig ausfüllen';
+      document.getElementById('range-dates-section').classList.remove('hidden');
+      document.getElementById('selection-summary-box').classList.add('hidden');
+
+      const defaultStart = `${state.year}-${String(state.month + 1).padStart(2, '0')}-01`;
+      const defaultEnd = `${state.year}-${String(state.month + 1).padStart(2, '0')}-05`;
+      document.getElementById('range-start').value = defaultStart;
+      document.getElementById('range-end').value = defaultEnd;
+      document.getElementById('range-start').required = true;
+      document.getElementById('range-end').required = true;
+
+      document.getElementById('range-title').value = '';
+      document.getElementById('range-time').value = '';
+      document.getElementById('range-note').value = '';
+
+      const modal = document.getElementById('range-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function openBulkFillFromSelection() {
+      if (state.selectedDates.size === 0) return;
+      state.useSelectionForRangeModal = true;
+      document.getElementById('range-modal-title').textContent = `${state.selectedDates.size} ausgewählte Tage ausfüllen`;
+      document.getElementById('range-dates-section').classList.add('hidden');
+      document.getElementById('range-start').required = false;
+      document.getElementById('range-end').required = false;
+
+      const sorted = Array.from(state.selectedDates).sort();
+      const summaryBox = document.getElementById('selection-summary-box');
+      summaryBox.classList.remove('hidden');
+      summaryBox.textContent = `Ausgewählte Tage (${sorted.length}): ${sorted
+        .map((dk) => parseDateKey(dk).toLocaleDateString('de-DE'))
+        .join(', ')}`;
+
+      document.getElementById('range-title').value = '';
+      document.getElementById('range-time').value = '';
+      document.getElementById('range-note').value = '';
+
+      const modal = document.getElementById('range-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeRangeModal() {
+      const modal = document.getElementById('range-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveRangeEntries(event) {
+      event.preventDefault();
+      const title = document.getElementById('range-title').value.trim();
+      if (!title) return;
+
+      const category = document.getElementById('range-category').value;
+      const time = document.getElementById('range-time').value.trim();
+      const note = document.getElementById('range-note').value.trim();
+
+      const skipWeekends = document.getElementById('skip-weekends').checked;
+      const skipLU = document.getElementById('skip-lu-holidays').checked;
+      const skipDE = document.getElementById('skip-de-holidays').checked;
+
+      let targetDates = [];
+      if (state.useSelectionForRangeModal) {
+        targetDates = Array.from(state.selectedDates).sort();
+      } else {
+        const startVal = document.getElementById('range-start').value;
+        const endVal = document.getElementById('range-end').value;
+        if (!startVal || !endVal) return;
+
+        const d1 = parseDateKey(startVal);
+        const d2 = parseDateKey(endVal);
+        const start = d1 <= d2 ? d1 : d2;
+        const end = d1 <= d2 ? d2 : d1;
+
+        let cur = new Date(start);
+        while (cur <= end) {
+          targetDates.push(formatDateKey(cur));
+          cur = addDays(cur, 1);
+        }
+      }
+
+      const operations = [];
+      targetDates.forEach((dk) => {
+        const dObj = parseDateKey(dk);
+        const dow = dObj.getDay();
+        const holidays = getHolidaysForDateKey(dk);
+
+        if (skipWeekends && (dow === 0 || dow === 6)) return;
+        if (skipLU && holidays.rawLu) return;
+        if (skipDE && holidays.rawDe) return;
+
+        operations.push({
+          dateKey: dk,
+          entry: { title, category, time, note }
+        });
+      });
+
+      closeRangeModal();
+      clearSelection();
+      queueEntriesWithDuplicateCheck(operations, {});
+    }
+
+    // Tastaturkürzel (ESC schließt Modals oder hebt Auswahl auf)
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeDayModal();
+        closeRangeModal();
+        closeScreenshotModal();
+        closeReviewModal();
+        closeDuplicateModal();
+        if (state.selectedDates.size > 0) {
+          clearSelection();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. SCREENSHOT-IMPORT & KI-PRÜFFENSTER (GEMINI API)
+    // =========================================================================
+
+    function openScreenshotModal() {
+      state.screenshotBase64 = null;
+      state.screenshotMimeType = null;
+      state.screenshotDataUrl = null;
+
+      document.getElementById('screenshot-file-input').value = '';
+      document.getElementById('screenshot-context-hint').value = '';
+      document.getElementById('screenshot-placeholder').classList.remove('hidden');
+      document.getElementById('screenshot-preview-wrapper').classList.add('hidden');
+      document.getElementById('screenshot-preview-img').src = '';
+      document.getElementById('screenshot-loading').classList.add('hidden');
+      document.getElementById('screenshot-loading').classList.remove('flex');
+      document.getElementById('screenshot-error').classList.add('hidden');
+      document.getElementById('btn-analyze-screenshot').disabled = true;
+
+      const modal = document.getElementById('screenshot-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeScreenshotModal() {
+      const modal = document.getElementById('screenshot-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function backToScreenshotUpload() {
+      closeReviewModal();
+      const modal = document.getElementById('screenshot-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function loadScreenshotFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Bitte eine gültige Bilddatei auswählen oder einfügen.', true);
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        const commaIdx = dataUrl.indexOf(',');
+        state.screenshotDataUrl = dataUrl;
+        state.screenshotMimeType = file.type;
+        state.screenshotBase64 = dataUrl.slice(commaIdx + 1);
+
+        document.getElementById('screenshot-placeholder').classList.add('hidden');
+        document.getElementById('screenshot-preview-wrapper').classList.remove('hidden');
+        document.getElementById('screenshot-preview-img').src = dataUrl;
+        document.getElementById('screenshot-error').classList.add('hidden');
+        document.getElementById('btn-analyze-screenshot').disabled = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function handleScreenshotFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (file) loadScreenshotFile(file);
+    }
+
+    // Drag & Drop auf der Dropzone
+    const dropzoneEl = document.getElementById('screenshot-dropzone');
+    if (dropzoneEl) {
+      dropzoneEl.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzoneEl.classList.add('border-violet-600', 'bg-violet-100/70');
+      });
+      dropzoneEl.addEventListener('dragleave', () => {
+        dropzoneEl.classList.remove('border-violet-600', 'bg-violet-100/70');
+      });
+      dropzoneEl.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzoneEl.classList.remove('border-violet-600', 'bg-violet-100/70');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) loadScreenshotFile(file);
+      });
+    }
+
+    // Einfügen aus Zwischenablage (Strg+V / Cmd+V)
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            const screenshotModal = document.getElementById('screenshot-modal');
+            if (screenshotModal.classList.contains('hidden')) {
+              openScreenshotModal();
+            }
+            loadScreenshotFile(file);
+            showToast('Screenshot aus Zwischenablage übernommen.');
+            break;
+          }
+        }
+      }
+    });
+
+    async function fetchWithBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(url, options);
+          if (response.ok) return response;
+          if (response.status === 429 || response.status >= 500) {
+            if (attempt === maxRetries) return response;
+          } else {
+            return response;
+          }
+        } catch (err) {
+          if (attempt === maxRetries) throw err;
+        }
+        await new Promise(res => setTimeout(res, delay));
+        delay *= 2;
+      }
+    }
+
+    async function analyzeScreenshotWithGemini() {
+      if (!state.screenshotBase64) return;
+
+      const analyzeBtn = document.getElementById('btn-analyze-screenshot');
+      const loadingEl = document.getElementById('screenshot-loading');
+      const errorEl = document.getElementById('screenshot-error');
+      const userHint = document.getElementById('screenshot-context-hint').value.trim();
+
+      analyzeBtn.disabled = true;
+      loadingEl.classList.remove('hidden');
+      loadingEl.classList.add('flex');
+      errorEl.classList.add('hidden');
+
+      const promptText = `Analysiere diesen Screenshot und extrahiere ALLE sichtbaren Termine, Schichten, Urlaube, Aufgaben oder Ereignisse.
+Regeln:
+- Gib jedes Datum strikt im Format YYYY-MM-DD an.
+- Falls im Screenshot keine Jahreszahl erkennbar ist, verwende standardmäßig das Jahr ${state.year} (aktuell ausgewählter Monat im Dashboard: ${MONTH_NAMES[state.month]} ${state.year}).
+- Bei mehrtägigen Terminen oder Zeiträumen setze "startDate" auf den ersten Tag und "endDate" auf den letzten Tag (inklusive). Bei eintägigen Terminen sind "startDate" und "endDate" identisch.
+- Wähle für "category" passend zum Inhalt einen der folgenden Werte: "urlaub" (Urlaub, Frei, Abwesend), "fh" (FH, Fachhochschule, Vorlesung, Studium, Klausur), "arbeit" (Arbeit, Schicht, Meeting, Projekt), "wolter" (Wolter), "hiwi" (Hiwi, Hiwi-Job, Studentische Hilfskraft), "wichtig" (Wichtig, Frist, Deadline, Prüfung), "privat" (Privat, Arzt, Familie, Geburtstag).
+- Extrahiere "time" (z. B. "08:00 - 16:30" oder "14:00", falls vorhanden, sonst leerer String "") und "note" (zusätzliche Details/Ort, sonst "").
+${userHint ? `- Zusätzlicher Hinweis des Nutzers: "${userHint}"` : ''}`;
+
+      const payload = {
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              { text: promptText },
+              {
+                inlineData: {
+                  mimeType: state.screenshotMimeType || 'image/png',
+                  data: state.screenshotBase64
+                }
+              }
+            ]
+          }
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                title: { type: 'STRING' },
+                startDate: { type: 'STRING' },
+                endDate: { type: 'STRING' },
+                time: { type: 'STRING' },
+                category: {
+                  type: 'STRING',
+                  enum: ['urlaub', 'fh', 'arbeit', 'wolter', 'hiwi', 'wichtig', 'privat']
+                },
+                note: { type: 'STRING' }
+              },
+              required: ['title', 'startDate', 'endDate', 'category']
+            }
+          }
+        }
+      };
+
+      try {
+        const apiKey = '';
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+        const response = await fetchWithBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          throw new Error(`API-Fehler (${response.status})`);
+        }
+
+        const result = await response.json();
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('Keine strukturierten Termindaten in der Antwort gefunden.');
+        }
+
+        const extracted = JSON.parse(rawText);
+        const fallbackDate = `${state.year}-${String(state.month + 1).padStart(2, '0')}-01`;
+
+        state.reviewItems = (Array.isArray(extracted) ? extracted : []).map((item, index) => {
+          const validStart = /^\d{4}-\d{2}-\d{2}$/.test(item.startDate) ? item.startDate : fallbackDate;
+          const validEnd = /^\d{4}-\d{2}-\d{2}$/.test(item.endDate) ? item.endDate : validStart;
+          return {
+            id: 'rev_' + Date.now() + '_' + index,
+            selected: true,
+            title: item.title || 'Neuer Termin',
+            startDate: validStart,
+            endDate: validEnd < validStart ? validStart : validEnd,
+            time: item.time || '',
+            category: CATEGORY_STYLES[item.category] ? item.category : 'arbeit',
+            note: item.note || ''
+          };
+        });
+
+        if (state.reviewItems.length === 0) {
+          state.reviewItems.push({
+            id: 'rev_' + Date.now() + '_0',
+            selected: true,
+            title: '',
+            startDate: fallbackDate,
+            endDate: fallbackDate,
+            time: '',
+            category: 'arbeit',
+            note: ''
+          });
+          showToast('Keine Termine eindeutig erkannt – bitte manuell im Prüffenster ergänzen.');
+        }
+
+        closeScreenshotModal();
+        state.reviewSourceType = 'screenshot';
+        openReviewModal();
+      } catch (err) {
+        errorEl.textContent = `Fehler bei der Auswertung: ${err.message}. Bitte versuche es erneut.`;
+        errorEl.classList.remove('hidden');
+      } finally {
+        analyzeBtn.disabled = false;
+        loadingEl.classList.add('hidden');
+        loadingEl.classList.remove('flex');
+      }
+    }
+
+    function openReviewModal() {
+      const imgSection = document.getElementById('review-image-section');
+      const icsSection = document.getElementById('review-ics-section');
+
+      if (state.reviewSourceType === 'ics') {
+        imgSection.classList.add('hidden');
+        icsSection.classList.remove('hidden');
+        icsSection.classList.add('flex');
+        document.getElementById('review-ics-filename').textContent = state.reviewIcsFilename || 'kalender.ics';
+      } else {
+        icsSection.classList.add('hidden');
+        icsSection.classList.remove('flex');
+        imgSection.classList.remove('hidden');
+        document.getElementById('review-reference-img').src = state.screenshotDataUrl || '';
+      }
+
+      document.getElementById('review-skip-weekends').checked = false;
+      document.getElementById('review-skip-lu').checked = false;
+      document.getElementById('review-skip-de').checked = false;
+
+      state.reviewItems.sort((a, b) => {
+        if (a.startDate !== b.startDate) {
+          return (a.startDate || '').localeCompare(b.startDate || '');
+        }
+        return compareEntriesChronologically(a, b);
+      });
+
+      renderReviewItems();
+
+      const modal = document.getElementById('review-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeReviewModal() {
+      const modal = document.getElementById('review-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderReviewItems() {
+      const container = document.getElementById('review-items-container');
+      container.innerHTML = '';
+
+      if (state.reviewItems.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-10 text-xs sm:text-sm text-slate-400">
+            Keine Einträge in der Liste. Klicke oben auf <strong>„Zeile hinzufügen“</strong>, um einen Termin anzulegen.
+          </div>
+        `;
+      } else {
+        state.reviewItems.forEach((item, idx) => {
+          const card = document.createElement('div');
+          card.className = `p-3.5 rounded-xl border transition flex flex-col gap-2.5 ${
+            item.selected ? 'bg-white border-slate-300 shadow-2xs' : 'bg-slate-50 border-slate-200 opacity-60'
+          }`;
+
+          card.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="updateReviewItem(${idx}, 'selected', this.checked)" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" title="Termin übernehmen" />
+              <input type="text" value="${escapeHtml(item.title)}" oninput="updateReviewItem(${idx}, 'title', this.value)" placeholder="Termin-Titel..." class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-500" />
+              <select onchange="updateReviewItem(${idx}, 'category', this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium bg-white focus:outline-none focus:border-indigo-500">
+                <option value="urlaub" ${item.category === 'urlaub' ? 'selected' : ''}>🟢 Urlaub</option>
+                <option value="fh" ${item.category === 'fh' ? 'selected' : ''}>🔵 FH</option>
+                <option value="arbeit" ${item.category === 'arbeit' ? 'selected' : ''}>🟠 Arbeit</option>
+                <option value="wolter" ${item.category === 'wolter' ? 'selected' : ''}>⚫ Wolter</option>
+                <option value="hiwi" ${item.category === 'hiwi' ? 'selected' : ''}>⚪ Hiwi-Job</option>
+                <option value="wichtig" ${item.category === 'wichtig' ? 'selected' : ''}>🔴 Wichtig</option>
+                <option value="privat" ${item.category === 'privat' ? 'selected' : ''}>🟣 Privat</option>
+              </select>
+              <button type="button" onclick="removeReviewItem(${idx})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Zeile löschen">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pl-6">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Startdatum</label>
+                <input type="date" value="${item.startDate}" onchange="updateReviewItem(${idx}, 'startDate', this.value)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Enddatum</label>
+                <input type="date" value="${item.endDate}" onchange="updateReviewItem(${idx}, 'endDate', this.value)" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-400 mb-0.5">Uhrzeit / Zusatz</label>
+                <input type="text" value="${escapeHtml(item.time)}" oninput="updateReviewItem(${idx}, 'time', this.value)" placeholder="z. B. 09:00 - 17:00" class="w-full px-2.5 py-1 rounded-lg border border-slate-300 text-xs text-slate-800 focus:outline-none focus:border-indigo-500" />
+              </div>
+            </div>
+
+            <div class="pl-6">
+              <input type="text" value="${escapeHtml(item.note)}" oninput="updateReviewItem(${idx}, 'note', this.value)" placeholder="Optionale Notiz / Ort..." class="w-full px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50/70 text-xs text-slate-700 focus:bg-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          `;
+          container.appendChild(card);
+        });
+      }
+
+      updateReviewCounter();
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateReviewItem(index, field, value) {
+      if (!state.reviewItems[index]) return;
+      state.reviewItems[index][field] = value;
+
+      if (field === 'startDate' && state.reviewItems[index].endDate < value) {
+        state.reviewItems[index].endDate = value;
+        renderReviewItems();
+        return;
+      }
+      if (field === 'selected') {
+        renderReviewItems();
+        return;
+      }
+      updateReviewCounter();
+    }
+
+    function toggleAllReviewItems(checked) {
+      state.reviewItems.forEach(item => { item.selected = checked; });
+      renderReviewItems();
+    }
+
+    function addEmptyReviewRow() {
+      const defaultDate = `${state.year}-${String(state.month + 1).padStart(2, '0')}-01`;
+      state.reviewItems.push({
+        id: 'rev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        selected: true,
+        title: '',
+        startDate: defaultDate,
+        endDate: defaultDate,
+        time: '',
+        category: 'arbeit',
+        note: ''
+      });
+      renderReviewItems();
+    }
+
+    function removeReviewItem(index) {
+      state.reviewItems.splice(index, 1);
+      renderReviewItems();
+    }
+
+    function updateReviewCounter() {
+      const activeCount = state.reviewItems.filter(i => i.selected).length;
+      document.getElementById('review-selected-counter').textContent = `${activeCount} ${activeCount === 1 ? 'Termin' : 'Termine'} aktiv`;
+      const selectAllCheckbox = document.getElementById('review-select-all');
+      if (selectAllCheckbox) {
+        selectAllCheckbox.checked = state.reviewItems.length > 0 && activeCount === state.reviewItems.length;
+      }
+    }
+
+    function confirmReviewImport() {
+      const activeItems = state.reviewItems.filter(i => i.selected && i.title.trim() !== '');
+      if (activeItems.length === 0) {
+        showToast('Bitte mindestens einen Termin mit Titel auswählen.', true);
+        return;
+      }
+
+      const skipWeekends = document.getElementById('review-skip-weekends').checked;
+      const skipLU = document.getElementById('review-skip-lu').checked;
+      const skipDE = document.getElementById('review-skip-de').checked;
+
+      const operations = [];
+      let earliestDateKey = null;
+
+      activeItems.forEach(item => {
+        const d1 = parseDateKey(item.startDate);
+        const d2 = parseDateKey(item.endDate || item.startDate);
+        const start = d1 <= d2 ? d1 : d2;
+        const end = d1 <= d2 ? d2 : d1;
+
+        let cur = new Date(start);
+        while (cur <= end) {
+          const dateKey = formatDateKey(cur);
+          const dayOfWeek = cur.getDay();
+          const holidays = getHolidaysForDateKey(dateKey);
+
+          const isMultiDay = start.getTime() !== end.getTime();
+          const skipThisDay = isMultiDay && (
+            (skipWeekends && (dayOfWeek === 0 || dayOfWeek === 6)) ||
+            (skipLU && Boolean(holidays.rawLu)) ||
+            (skipDE && Boolean(holidays.rawDe))
+          );
+
+          if (!skipThisDay) {
+            operations.push({
+              dateKey,
+              entry: {
+                title: item.title.trim(),
+                category: item.category,
+                time: item.time.trim(),
+                note: item.note.trim()
+              }
+            });
+            if (!earliestDateKey || dateKey < earliestDateKey) {
+              earliestDateKey = dateKey;
+            }
+          }
+          cur = addDays(cur, 1);
+        }
+      });
+
+      closeReviewModal();
+
+      queueEntriesWithDuplicateCheck(operations, {
+        afterCommit: () => {
+          if (earliestDateKey) {
+            const firstDateObj = parseDateKey(earliestDateKey);
+            state.year = firstDateObj.getFullYear();
+            state.month = firstDateObj.getMonth();
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. INITIALISIERUNG
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      sortAllEntriesChronologically();
+      goToToday(false);
+      setInterval(updateLiveTimeLinePosition, 30000);
+    });
+  </script>
+</body>
+</html>
